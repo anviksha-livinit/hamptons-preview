@@ -1,0 +1,44 @@
+name: Temporary preview
+on:
+  push:
+    branches: [main]
+    paths: [preview.bin]
+  workflow_dispatch:
+  schedule:
+    - cron: '54 18 21 12 *'
+    - cron: '17 19,21 21 12 *'
+    - cron: '37 3 22 12 *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: preview-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare invitation
+        if: github.event_name == 'push'
+        env:
+          ARCHIVE_KEY: ${{ secrets.PREVIEW_ARCHIVE_KEY }}
+          INVITATION: ${{ secrets.PREVIEW_PATH }}
+        run: node prepare.mjs open
+      - name: Retire invitation
+        if: github.event_name != 'push'
+        run: node prepare.mjs close
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          retention-days: 1
+      - uses: actions/deploy-pages@v5
+
